@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Digital Clock • Stopwatch • Timer</title>
+  <style>
+    :root{
+      --bg:#f6f8fb;
+      --card:#ffffff;
+      --muted:#667085;
+      --accent:#6ee7b7; /* pastel */
+      --accent-2:#7c5cff; /* neon */
+      --glass: rgba(255,255,255,0.6);
+      --shadow: 0 8px 30px rgba(36,37,38,0.08);
+      --radius:14px;
+      --glass-2: rgba(0,0,0,0.4);
+      font-family: "Poppins", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    body {
+      margin:0;
+      min-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      background: linear-gradient(135deg,#f8fbff,var(--bg));
+      color:#0f1724;
+      padding:28px;
+      transition: background .35s, color .35s;
+    }
+    .dark{
+      --bg:#0b1020;
+      --card:#0f1724;
+      --muted:#98a2b3;
+      --glass: rgba(255,255,255,0.04);
+      background: linear-gradient(135deg,#071025,#0b1020);
+      color:#e6eef6;
+    }
+
+    .app {
+      width:100%;
+      max-width:1050px;
+      display:grid;
+      gap:20px;
+      grid-template-columns: 1fr 380px;
+      align-items:start;
+    }
+
+    @media(max-width:900px){
+      .app { grid-template-columns: 1fr; padding:0 6px; }
+    }
+
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.6), rgba(255,255,255,0.4));
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding:22px;
+      transition: background .35s, color .35s;
+    }
+    .dark .card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      box-shadow: none;
+      border: 1px solid rgba(255,255,255,0.03);
+    }
+
+    header {
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      margin-bottom:6px;
+    }
+    h1{
+      font-size:18px;
+      margin:0;
+      letter-spacing:0.2px;
+    }
+    .sub { color:var(--muted); font-size:13px; margin-top:6px; }
+
+    /* Clock */
+    .clock {
+      display:flex;
+      flex-direction:column;
+      gap:8px;
+    }
+    .time {
+      font-weight:700;
+      font-size:40px;
+      letter-spacing:1px;
+    }
+    .date {
+      color:var(--muted);
+      font-size:14px;
+    }
+
+    /* Right column layout */
+    .col-right {
+      display:flex;
+      flex-direction:column;
+      gap:16px;
+      align-self:start;
+    }
+
+    /* Controls / Sections */
+    .section-title { font-weight:600; margin-bottom:10px; font-size:15px; }
+    .controls { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+
+    button {
+      padding:10px 14px;
+      border-radius:10px;
+      border: none;
+      cursor:pointer;
+      font-weight:600;
+      background: linear-gradient(90deg,var(--accent),var(--accent-2));
+      color:#042;
+      box-shadow: 0 6px 18px rgba(124,92,255,0.12);
+      transition: transform .14s ease, opacity .14s;
+    }
+    button.secondary {
+      background:transparent;
+      border:1px solid rgba(15,23,36,0.06);
+      color:inherit;
+      font-weight:600;
+      box-shadow:none;
+    }
+    .dark button.secondary { border:1px solid rgba(255,255,255,0.06); }
+
+    button:active{ transform: translateY(1px); }
+
+    .flex-row { display:flex; gap:10px; align-items:center; }
+
+    /* Stopwatch & Timer display */
+    .display {
+      background: rgba(255,255,255,0.7);
+      border-radius:12px;
+      padding:12px;
+      text-align:center;
+      font-weight:700;
+      font-size:20px;
+      color: #062a2a;
+    }
+    .dark .display { background: rgba(255,255,255,0.02); color:inherit; border:1px solid rgba(255,255,255,0.03); }
+
+    /* Inputs */
+    input[type="number"], input[type="text"], select {
+      padding:10px 12px;
+      border-radius:10px;
+      border:1px solid rgba(15,23,36,0.06);
+      background:transparent;
+      width:120px;
+      font-size:14px;
+    }
+    .dark input { border:1px solid rgba(255,255,255,0.06); color:inherit; }
+
+    .small { font-size:13px; padding:8px 10px; border-radius:8px; }
+
+    /* history */
+    .history {
+      margin-top:10px;
+      font-size:13px;
+      color:var(--muted);
+      max-height:140px;
+      overflow:auto;
+    }
+
+    /* footer / credits */
+    .foot { font-size:12px; color:var(--muted); margin-top:10px; }
+
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <!-- LEFT: Clock + Stopwatch + Timer -->
+    <div>
+      <div class="card clock" aria-live="polite">
+        <header>
+          <div>
+            <h1>Digital Clock</h1>
+            <div class="sub">Real-time local clock (updates every second)</div>
+          </div>
+          <div>
+            <button id="modeToggle" title="Toggle dark/light">🌙</button>
+          </div>
+        </header>
+
+        <div class="time" id="timeDisplay">--:--:--</div>
+        <div class="date" id="dateDisplay">Loading date…</div>
+      </div>
+
+      <div style="height:16px;"></div>
+
+      <div class="card" aria-live="polite">
+        <div class="section-title">Stopwatch</div>
+        <div class="display" id="stopwatchDisplay">00:00:00.000</div>
+
+        <div style="height:10px;"></div>
+
+        <div class="controls">
+          <button id="swStart">Start</button>
+          <button id="swPause" class="secondary">Pause</button>
+          <button id="swReset" class="secondary">Reset</button>
+          <div style="flex:1"></div>
+          <div class="small" id="swStatus" aria-hidden="true">Idle</div>
+        </div>
+
+        <div class="history" id="swLaps"></div>
+      </div>
+
+      <div style="height:16px;"></div>
+
+      <div class="card" aria-live="polite">
+        <div class="section-title">Countdown Timer</div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <label class="small">Minutes
+            <input type="number" id="timerMin" min="0" value="0" aria-label="minutes" />
+          </label>
+
+          <label class="small">Seconds
+            <input type="number" id="timerSec" min="0" max="59" value="30" aria-label="seconds" />
+          </label>
+
+          <button id="timerSet" class="small">Set & Start</button>
+          <button id="timerStop" class="small secondary">Pause</button>
+          <button id="timerReset" class="small secondary">Reset</button>
+        </div>
+
+        <div style="height:12px;"></div>
+        <div class="display" id="timerDisplay">00:00</div>
+
+        <div class="history" id="timerHistory"></div>
+      </div>
+    </div>
+
+    <!-- RIGHT: small info / controls -->
+    <div class="col-right">
+      <div class="card">
+        <div class="section-title">Quick Controls</div>
+        <div class="controls" style="flex-direction:column;align-items:stretch;">
+          <button id="copyTime">Copy Current Time</button>
+          <button id="addLap" class="secondary">Add Lap (Stopwatch)</button>
+          <button id="clearHistory" class="secondary">Clear Histories</button>
+        </div>
+        <div class="foot">Tip: You can set timer using minutes and seconds. Timer alerts with sound and browser alert when finished.</div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">About</div>
+        <div class="foot">Built with <strong>HTML, CSS & vanilla JS</strong>. Demonstrates <code>setInterval</code>, <code>Date()</code>, DOM updates and WebAudio beep.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ---------- Dark mode ----------
+    const app = document.getElementById('app');
+    const body = document.body;
+    const modeBtn = document.getElementById('modeToggle');
+    const savedMode = localStorage.getItem('dt_mode');
+    if(savedMode === 'dark') body.classList.add('dark'), modeBtn.textContent = '☀️';
+    modeBtn.addEventListener('click', () => {
+      body.classList.toggle('dark');
+      modeBtn.textContent = body.classList.contains('dark') ? '☀️' : '🌙';
+      localStorage.setItem('dt_mode', body.classList.contains('dark') ? 'dark' : 'light');
+    });
+
+    // ---------- Digital Clock ----------
+    const timeDisplay = document.getElementById('timeDisplay');
+    const dateDisplay = document.getElementById('dateDisplay');
+
+    function pad(n, z=2){ return n.toString().padStart(z,'0'); }
+
+    function updateClock(){
+      const d = new Date();
+      const hours = pad(d.getHours());
+      const minutes = pad(d.getMinutes());
+      const seconds = pad(d.getSeconds());
+      timeDisplay.textContent = `${hours}:${minutes}:${seconds}`;
+      const options = { weekday:'short', year:'numeric', month:'short', day:'numeric' };
+      dateDisplay.textContent = d.toLocaleDateString(undefined, options);
+    }
+
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    // ---------- Stopwatch ----------
+    let swStartTime = 0, swElapsed = 0, swInterval = null, swRunning = false;
+    const swDisplay = document.getElementById('stopwatchDisplay');
+    const swStartBtn = document.getElementById('swStart');
+    const swPauseBtn = document.getElementById('swPause');
+    const swResetBtn = document.getElementById('swReset');
+    const swStatus = document.getElementById('swStatus');
+    const swLaps = document.getElementById('swLaps');
+    let laps = [];
+
+    function formatStopwatch(ms){
+      const total = Math.max(0, ms);
+      const hrs = Math.floor(total / 3600000);
+      const mins = Math.floor((total % 3600000) / 60000);
+      const secs = Math.floor((total % 60000) / 1000);
+      const msecs = total % 1000;
+      return `${pad(hrs)}:${pad(mins)}:${pad(secs)}.${pad(msecs,3)}`;
+    }
+
+    function swTick(){
+      const now = performance.now();
+      const diff = Math.floor(swElapsed + (now - swStartTime));
+      swDisplay.textContent = formatStopwatch(diff);
+    }
+
+    swStartBtn.addEventListener('click', ()=>{
+      if(!swRunning){
+        swStartTime = performance.now();
+        swInterval = setInterval(swTick, 10); // update every 10ms
+        swRunning = true;
+        swStatus.textContent = 'Running';
+        swStartBtn.textContent = 'Running';
+      }
+    });
+
+    swPauseBtn.addEventListener('click', ()=>{
+      if(swRunning){
+        clearInterval(swInterval);
+        swElapsed = swElapsed + (performance.now() - swStartTime);
+        swRunning = false;
+        swStatus.textContent = 'Paused';
+        swStartBtn.textContent = 'Resume';
+      } else {
+        // Pause pressed when stopped acts as "no-op"
+        swStatus.textContent = 'Idle';
+      }
+    });
+
+    swResetBtn.addEventListener('click', ()=>{
+      clearInterval(swInterval);
+      swStartTime = 0; swElapsed = 0; swRunning = false;
+      swDisplay.textContent = '00:00:00.000';
+      swStatus.textContent = 'Idle';
+      laps = []; swLaps.innerHTML = '';
+      swStartBtn.textContent = 'Start';
+    });
+
+    document.getElementById('addLap').addEventListener('click', ()=>{
+      if(!swRunning && swDisplay.textContent === '00:00:00.000') return;
+      const label = formatStopwatch(swElapsed + (swRunning ? performance.now() - swStartTime : 0));
+      laps.unshift(label);
+      swLaps.innerHTML = laps.slice(0,10).map((l,i)=>`<div style="padding:6px 0;border-bottom:1px dashed rgba(0,0,0,0.06)">${i+1}. ${l}</div>`).join('');
+    });
+
+    // ---------- Timer ----------
+    let timerTotalMs = 0, timerRemaining = 0, timerInterval = null, timerRunning = false;
+    const timerMin = document.getElementById('timerMin');
+    const timerSec = document.getElementById('timerSec');
+    const timerSetBtn = document.getElementById('timerSet');
+    const timerStopBtn = document.getElementById('timerStop');
+    const timerResetBtn = document.getElementById('timerReset');
+    const timerDisplay = document.getElementById('timerDisplay');
+    const timerHistory = document.getElementById('timerHistory');
+
+    function formatTimer(ms){
+      const total = Math.max(0, Math.floor(ms/1000));
+      const mins = Math.floor(total/60);
+      const secs = total % 60;
+      return `${pad(mins)}:${pad(secs)}`;
+    }
+
+    function timerTick(){
+      timerRemaining = timerRemaining - 1000;
+      if(timerRemaining <= 0){
+        clearInterval(timerInterval);
+        timerRunning = false;
+        timerRemaining = 0;
+        timerDisplay.textContent = '00:00';
+        playBeep();
+        alert('⏰ Timer finished!');
+        addTimerHistory('Finished');
+        return;
+      }
+      timerDisplay.textContent = formatTimer(timerRemaining);
+    }
+
+    timerSetBtn.addEventListener('click', ()=>{
+      const m = parseInt(timerMin.value) || 0;
+      let s = parseInt(timerSec.value) || 0;
+      if(s < 0) s = 0;
+      if(s > 59) s = 59;
+      timerTotalMs = (m*60 + s) * 1000;
+      if(timerTotalMs <= 0){
+        alert('Please enter a duration greater than 0 seconds.');
+        return;
+      }
+      // start
+      timerRemaining = timerTotalMs;
+      timerDisplay.textContent = formatTimer(timerRemaining);
+      timerInterval && clearInterval(timerInterval);
+      timerInterval = setInterval(timerTick, 1000);
+      timerRunning = true;
+      addTimerHistory(`Started: ${formatTimer(timerTotalMs)}`);
+    });
+
+    timerStopBtn.addEventListener('click', ()=>{
+      if(timerRunning){
+        clearInterval(timerInterval);
+        timerRunning = false;
+        addTimerHistory('Paused');
+      } else if(timerRemaining > 0){
+        // resume
+        timerInterval = setInterval(timerTick, 1000);
+        timerRunning = true;
+        addTimerHistory('Resumed');
+      }
+    });
+
+    timerResetBtn.addEventListener('click', ()=>{
+      clearInterval(timerInterval);
+      timerRunning = false;
+      timerRemaining = 0;
+      timerDisplay.textContent = '00:00';
+      addTimerHistory('Reset');
+    });
+
+    function addTimerHistory(msg){
+      const time = new Date().toLocaleTimeString();
+      timerHistory.innerHTML = `<div style="padding:6px 0;border-bottom:1px dashed rgba(0,0,0,0.06)">${time} — ${msg}</div>` + timerHistory.innerHTML;
+    }
+
+    // ---------- Copy current time ----------
+    document.getElementById('copyTime').addEventListener('click', async ()=>{
+      try{
+        await navigator.clipboard.writeText(timeDisplay.textContent);
+        alert('Current time copied: ' + timeDisplay.textContent);
+      }catch(e){
+        alert('Could not copy to clipboard (permission denied)');
+      }
+    });
+
+    // ---------- Clear histories ----------
+    document.getElementById('clearHistory').addEventListener('click', ()=>{
+      swLaps.innerHTML = ''; timerHistory.innerHTML = '';
+      laps = [];
+    });
+
+    // ---------- Sound: simple beep with WebAudio ----------
+    function playBeep(){
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = 'sine';
+        o.frequency.value = 880;
+        g.gain.value = 0.12;
+        o.connect(g); g.connect(ctx.destination);
+        o.start();
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.6);
+        o.stop(ctx.currentTime + 0.7);
+      } catch(e){
+        // ignore if AudioContext blocked
+        console.warn('Beep not available:', e);
+      }
+    }
+
+    // Initialize displays
+    swDisplay.textContent = '00:00:00.000';
+    timerDisplay.textContent = '00:00';
+
+    // Accessibility: keyboard shortcuts (optional)
+    window.addEventListener('keydown', (e)=>{
+      if(e.key === ' ' && document.activeElement.tagName !== 'INPUT'){
+        e.preventDefault();
+        if(swRunning) swPauseBtn.click(); else swStartBtn.click();
+      }
+      if(e.key.toLowerCase() === 'l') document.getElementById('addLap').click();
+      if(e.key.toLowerCase() === 't') document.getElementById('timerSet').click();
+    });
+
+  </script>
+</body>
+</html>
